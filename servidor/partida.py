@@ -22,7 +22,7 @@ class Partida:
 
     def sortear_palavra(self):
 
-        path = "dados/" + self.categoria + ".txt"
+        path = "categorias/" + self.categoria + ".txt"
 
         with open(path, "r", encoding="utf-8") as arquivo:
             palavras = arquivo.read().splitlines()
