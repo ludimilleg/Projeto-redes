@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EnforqIC</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* =============================================
+   VARIÁVEIS
+   ============================================= */
+:root {
+  --sky-top:    #b8dff5;
+  --sky-bot:    #d6eef8;
+  --grass-top:  #7ec850;
+  --grass-bot:  #5aaa30;
+  --ground-pct: 56%;        /* onde o céu vira grama */
+
+  --p1-cor:     #a855f7;    /* roxo player 1 */
+  --p1-claro:   #e9d5ff;
+  --p1-escuro:  #7e22ce;
+  --p2-cor:     #ef4444;    /* vermelho player 2 */
+  --p2-claro:   #fecaca;
+  --p2-escuro:  #b91c1c;
+
+  --forca-cor:  #f5a623;    /* amarelo da forca */
+  --errada-cor: #ef4444;
+  --tecla-bg:   #f5ede0;
+  --tecla-sombra: #d4b896;
+  --banner-bg:  #fffbe8;
+  --banner-sombra: #e0d88a;
+  --texto:      #1a1a1a;
+  --muted:      #888;
+}
+
+body {
+  font-family: 'Nunito', sans-serif;
+  background: linear-gradient(
+    180deg,
+    var(--sky-top) 0%,
+    var(--sky-bot) var(--ground-pct),
+    var(--grass-top) var(--ground-pct),
+    var(--grass-bot) 100%
+  );
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 0 3rem;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* ---- NUVENS ---- */
+.nuvem {
+  position: absolute;
+  background: #fff;
+  border-radius: 50px;
+  opacity: .82;
+  pointer-events: none;
+}
+.n1 { width: 130px; height: 40px; top: 55px; left: -10px; }
+.n1::before { content:''; position:absolute; width:65px; height:54px; background:#fff; border-radius:50%; top:-24px; left:20px; }
+.n1::after  { content:''; position:absolute; width:48px; height:42px; background:#fff; border-radius:50%; top:-16px; left:56px; }
+.n2 { width: 110px; height: 34px; top: 70px; right: 8px; }
+.n2::before { content:''; position:absolute; width:54px; height:46px; background:#fff; border-radius:50%; top:-20px; left:16px; }
+.n2::after  { content:''; position:absolute; width:40px; height:36px; background:#fff; border-radius:50%; top:-13px; left:48px; }
+.n3 { width: 85px; height: 28px; top: 148px; left: 28px; opacity:.55; }
+.n3::before { content:''; position:absolute; width:42px; height:36px; background:#fff; border-radius:50%; top:-15px; left:12px; }
+.n4 { width: 70px; height: 24px; top: 120px; right: 60px; opacity:.5; }
+.n4::before { content:''; position:absolute; width:36px; height:30px; background:#fff; border-radius:50%; top:-12px; left:10px; }
+
+/* ---- LOGO ---- */
+#logo {
+  margin-top: 1.1rem;
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: -1px;
+  color: var(--texto);
+  z-index: 2;
+  user-select: none;
+}
+#logo span { color: #3b82f6; }
+
+/* ---- BANNER CATEGORIA ---- */
+#categoria-banner {
+  margin: 0.6rem 1rem 0;
+  background: var(--banner-bg);
+  border-radius: 20px;
+  padding: 0.55rem 1.4rem;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 2;
+  width: calc(100% - 2rem);
+  max-width: 500px;
+  box-shadow: 0 3px 0 var(--banner-sombra);
+}
+.mascote { font-size: 1.9rem; }
+#categoria-texto { flex: 1; text-align: center; }
+#categoria-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .1em;
+}
+/* =============================================
+   #categoria-valor — INTEGRAÇÃO:
+   trocar "ANIMAIS" pelo valor que vem do JSON */
+#categoria-valor {
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: #22a84a;
+}
+
+/* ---- ÁREA DOS PLAYERS ---- */
+#players-area {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  width: calc(100% - 2rem);
+  max-width: 500px;
+  margin-top: 0.9rem;
+  z-index: 2;
+  gap: 10px;
+}
+
+.player-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+
+.player-tag {
+  padding: 5px 16px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.player-tag.p1 { background: var(--p1-cor); }
+.player-tag.p2 { background: var(--p2-cor); }
+
+/* ---- FORCA ---- */
+.forca-wrap {
+  background: rgba(255,255,255,0.28);
+  border-radius: 16px;
+  padding: 6px;
+  width: 148px;
+  height: 158px;
+}
+
+/* as partes do boneco começam escondidas;
+   JS adiciona display:block conforme erros aumentam */
+.parte-boneco { display: none; }
+
+/* =============================================
+   #erros-p1 / #erros-p2 — INTEGRAÇÃO:
+   atualizar o texto com o número de erros do JSON
+   ============================================= */
+.erros-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+#erros-p1 { color: var(--p1-escuro); }
+#erros-p2 { color: var(--p2-escuro); }
+
+/* ---- PALAVRA ---- */
+/* =============================================
+   #palavra-display — INTEGRAÇÃO:
+
+
+#palavra-display {
+  z-index: 2;
+  margin-top: 0.9rem;
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: calc(100% - 2rem);
+  max-width: 500px;
+}
+
+.letra-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 28px;
+}
+.letra-slot .lchar {
+  font-size: 1.75rem;
+  font-weight: 900;
+  color: var(--texto);
+  min-height: 38px;
+  display: flex;
+  align-items: flex-end;
+  line-height: 1;
+}
+.letra-slot.p1 .lchar { color: var(--p1-cor); }
+.letra-slot.p2 .lchar { color: var(--p2-cor); }
+.letra-slot .lunder {
+  width: 100%;
+  height: 3px;
+  background: var(--texto);
+  border-radius: 2px;
+}
+
+/* ---- TECLADO ---- */
+#teclado-wrap {
+  z-index: 2;
+  width: calc(100% - 2rem);
+  max-width: 420px;
+  margin-top: 1.1rem;
+  background: rgba(255,255,255,0.2);
+  border-radius: 22px;
+  padding: 14px 10px;
+}
+
+#teclado {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+/* =============================================
+   .tecla — INTEGRAÇÃO:
+.tecla {
+  width: 54px;
+  height: 54px;
+  border-radius: 13px;
+  background: var(--tecla-bg);
+  border: none;
+  font-family: 'Nunito', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--texto);
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--tecla-sombra);
+  transition: transform .1s, box-shadow .1s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+.tecla:hover:not(.usada) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 var(--tecla-sombra);
+}
+.tecla:active:not(.usada) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--tecla-sombra);
+}
+.tecla.p1 {
+  background: var(--p1-claro);
+  box-shadow: 0 4px 0 var(--p1-cor);
+  color: var(--p1-escuro);
+  cursor: default;
+}
+.tecla.p2 {
+  background: var(--p2-claro);
+  box-shadow: 0 4px 0 var(--p2-cor);
+  color: var(--p2-escuro);
+  cursor: default;
+}
+.tecla.errada {
+  background: var(--tecla-bg);
+  box-shadow: none;
+  color: #ccc;
+  cursor: default;
+}
+.tecla.errada::after {
+  content: '';
+  position: absolute;
+  width: 58%; height: 3px;
+  background: var(--errada-cor);
+  border-radius: 2px;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%) rotate(-45deg);
+}
+.tecla.errada::before {
+  content: '';
+  position: absolute;
+  width: 58%; height: 3px;
+  background: var(--errada-cor);
+  border-radius: 2px;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%) rotate(45deg);
+}
+.tecla.usada { pointer-events: none; }
+
+/* ---- STATUS BAR ---- */
+/* =============================================
+   #status-bar — INTEGRAÇÃO:
+   atualizar texto e classe (.conectado / .aguardando)
+   conforme estado da conexão
+   ============================================= */
+#status-bar {
+  z-index: 2;
+  margin-top: 1rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 5px 18px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.5);
+  color: #555;
+  transition: background .3s, color .3s;
+}
+#status-bar.conectado {
+  background: rgba(34,168,74,0.15);
+  color: #22a84a;
+}
+#status-bar.aguardando {
+  background: rgba(245,166,35,0.15);
+  color: #c47f00;
+}
+
+/* ---- OVERLAY FIM DE JOGO ---- */
+/* =============================================
+   #overlay — INTEGRAÇÃO:
+   adicionar classe .visivel quando o jogo terminar
+   preencher #overlay-titulo e #overlay-palavra-val
+   com dados do JSON
+   ============================================= */
+#overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.62);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+}
+#overlay.visivel { display: flex; }
+
+#overlay-box {
+  background: var(--banner-bg);
+  border-radius: 26px;
+  padding: 2.2rem 2rem;
+  text-align: center;
+  max-width: 320px;
+  width: 90%;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  box-shadow: 0 8px 0 var(--banner-sombra);
+  animation: popIn .25s ease;
+}
+@keyframes popIn {
+  from { transform: scale(.85); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
+}
+
+#overlay-titulo {
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1.2;
+}
+#overlay-titulo.p1    { color: var(--p1-cor); }
+#overlay-titulo.p2    { color: var(--p2-cor); }
+#overlay-titulo.derrota { color: #6b7280; }
+
+#overlay-sub {
+  font-size: 0.95rem;
+  color: var(--muted);
+  font-weight: 800;
+}
+#overlay-palavra-val {
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: var(--texto);
+  letter-spacing: .05em;
+}
+</style>
+</head>
+<body>
+
+<!-- nuvens decorativas -->
+<div class="nuvem n1"></div>
+<div class="nuvem n2"></div>
+<div class="nuvem n3"></div>
+<div class="nuvem n4"></div>
+
+<!-- logo -->
+<div id="logo">Enforq<span>IC</span></div>
+
+<!-- banner categoria -->
+<div id="categoria-banner">
+  <span class="mascote">🌟</span>
+  <div id="categoria-texto">
+    <div id="categoria-label">categoria</div>
+    <!-- INTEGRAÇÃO: trocar pelo valor do JSON -->
+    <div id="categoria-valor">ANIMAIS</div>
+  </div>
+  <span class="mascote">🧠</span>
+</div>
+
+<!-- players + forcas -->
+<div id="players-area">
+
+  <!-- PLAYER 1 -->
+  <div class="player-col">
+    <div class="player-tag p1">Player 1 👾</div>
+    <div class="forca-wrap">
+      <svg viewBox="0 0 140 150" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+        <!-- estrutura fixa -->
+        <line x1="10" y1="145" x2="130" y2="145" stroke="#f5a623" stroke-width="4" stroke-linecap="round"/>
+        <line x1="30" y1="145" x2="30"  y2="10"  stroke="#f5a623" stroke-width="4" stroke-linecap="round"/>
+        <line x1="30" y1="10"  x2="90"  y2="10"  stroke="#f5a623" stroke-width="4" stroke-linecap="round"/>
+        <line x1="90" y1="10"  x2="90"  y2="28"  stroke="#f5a623" stroke-width="4" stroke-linecap="round"/>
+        <!-- boneco p1 — JS controla display de cada parte -->
+        <!-- INTEGRAÇÃO: mostrar parte N se erros_p1 >= N -->
+        <circle id="p1-cabeca"  class="parte-boneco" cx="90" cy="42"  r="14"              stroke="#a855f7" stroke-width="3" fill="none"/>
+        <line   id="p1-corpo"   class="parte-boneco" x1="90" y1="56"  x2="90"  y2="98"   stroke="#a855f7" stroke-width="3" stroke-linecap="round"/>
+        <line   id="p1-braco-e" class="parte-boneco" x1="90" y1="70"  x2="68"  y2="90"   stroke="#a855f7" stroke-width="3" stroke-linecap="round"/>
+        <line   id="p1-braco-d" class="parte-boneco" x1="90" y1="70"  x2="112" y2="90"   stroke="#a855f7" stroke-width="3" stroke-linecap="round"/>
+        <line   id="p1-perna-e" class="parte-boneco" x1="90" y1="98"  x2="70"  y2="126"  stroke="#a855f7" stroke-width="3" stroke-linecap="round"/>
+        <line   id="p1-perna-d" class="parte-boneco" x1="90" y1="98"  x2="110" y2="126"  stroke="#a855f7" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <!-- INTEGRAÇÃO: atualizar com erros_p1 do JSON -->
+    <div id="erros-p1" class="erros-label">0 erros</div>
+  </div>
+
+  <!-- PLAYER 2 -->
+  <div class="player-col">
+    <div class="player-tag p2">Player 2 👹</div>
+    <div class="forca-wrap">
+      <svg viewBox="0 0 140 150" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+        <line x1="10" y1="145" x2="130" y2="145" stroke="#f5a623" stroke-width="4" stroke-linecap="round"/>
+        <line x1="30" y1="145" x2="30"  y2="10"  stroke="#f5a623" stroke-width="4" stroke-linecap="round"/>
+        <line x1="30" y1="10"  x2="90"  y2="10"  stroke="#f5a623" stroke-width="4" stroke-linecap="round"/>
+        <line x1="90" y1="10"  x2="90"  y2="28"  stroke="#f5a623" stroke-width="4" stroke-linecap="round"/>
+        <!-- INTEGRAÇÃO: mostrar parte N se erros_p2 >= N -->
+        <circle id="p2-cabeca"  class="parte-boneco" cx="90" cy="42"  r="14"              stroke="#ef4444" stroke-width="3" fill="none"/>
+        <line   id="p2-corpo"   class="parte-boneco" x1="90" y1="56"  x2="90"  y2="98"   stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
+        <line   id="p2-braco-e" class="parte-boneco" x1="90" y1="70"  x2="68"  y2="90"   stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
+        <line   id="p2-braco-d" class="parte-boneco" x1="90" y1="70"  x2="112" y2="90"   stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
+        <line   id="p2-perna-e" class="parte-boneco" x1="90" y1="98"  x2="70"  y2="126"  stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
+        <line   id="p2-perna-d" class="parte-boneco" x1="90" y1="98"  x2="110" y2="126"  stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <!-- INTEGRAÇÃO: atualizar com erros_p2 do JSON -->
+    <div id="erros-p2" class="erros-label">0 erros</div>
+  </div>
+
+</div>
+
+<!-- palavra -->
+<!-- INTEGRAÇÃO: JS recria os .letra-slot com base no JSON -->
+<div id="palavra-display"></div>
+
+<!-- teclado -->
+<!-- INTEGRAÇÃO: JS gera os botões e aplica classes com base no JSON -->
+<div id="teclado-wrap">
+  <div id="teclado"></div>
+</div>
+
+<!-- status da conexão -->
+<!-- INTEGRAÇÃO: atualizar texto e classe (.conectado / .aguardando) -->
+<div id="status-bar" class="aguardando">aguardando conexão...</div>
+
+<!-- overlay fim de jogo -->
+<!-- INTEGRAÇÃO: adicionar .visivel quando fim_de_jogo=true no JSON -->
+<div id="overlay">
+  <div id="overlay-box">
+    <!-- INTEGRAÇÃO: classe .p1 / .p2 / .derrota conforme vencedor -->
+    <div id="overlay-titulo" class="p1">🎉 Player 1 venceu!</div>
+    <div id="overlay-sub">a palavra era:</div>
+    <!-- INTEGRAÇÃO: preencher com palavra do JSON -->
+    <div id="overlay-palavra-val">GIRAFA</div>
+  </div>
+</div>
+
+<!-- =============================================
+  PARTE DO ABJAEL
+  SUBSTITUIR TODO ESSE BLOCO
+  pela integração real com o backend.
+  
+
+  1. Apagar o estado fake (PALAVRA, CATEGORIA, etc)
+  2. Fazer GET /state a cada 300ms e chamar renderizar(estado)
+  3. No clique da tecla, fazer POST /action com a letra
+  
+  Estrutura esperada do JSON em GET /state:
+  {
+    "categoria": "ANIMAIS",
+    "palavra": ["_","G","_","_","_","_"],   // letras reveladas ou "_"
+    "letras_tentadas": { "G": "p1", "M": "p2" },
+    "erros_p1": 1,
+    "erros_p2": 0,
+    "fim": false,
+    "vencedor": null,       // "p1", "p2" ou "empate"
+    "palavra_completa": "GIRAFA"
+  }
+  ============================================= */
+<script>
+// ---- gera teclado ----
+const LETRAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const teclado = document.getElementById('teclado');
+LETRAS.split('').forEach(l => {
+  const btn = document.createElement('button');
+  btn.className = 'tecla';
+  btn.id = `tecla-${l}`;
+  btn.textContent = l;
+  btn.onclick = () => jogar(l);
+  teclado.appendChild(btn);
+});
+
+// ---- estado de DEMO (apaga isso)
+const PALAVRA    = 'GIRAFA';
+const CATEGORIA  = 'ANIMAIS';
+let letras_tentadas = {};
+let erros_p1 = 0, erros_p2 = 0;
+let vez = 'p1';
+
+const PARTES_P1 = ['p1-cabeca','p1-corpo','p1-braco-e','p1-braco-d','p1-perna-e','p1-perna-d'];
+const PARTES_P2 = ['p2-cabeca','p2-corpo','p2-braco-e','p2-braco-d','p2-perna-e','p2-perna-d'];
+
+// ---- funções de render (mantém essas, só muda de onde vêm os dados) ----
+function renderPalavra() {
+  const display = document.getElementById('palavra-display');
+  display.innerHTML = '';
+  PALAVRA.split('').forEach(c => {
+    const slot  = document.createElement('div');
+    slot.className = 'letra-slot';
+    const quem = letras_tentadas[c];
+    if (quem) slot.classList.add(quem);
+    const ch = document.createElement('div');
+    ch.className = 'lchar';
+    ch.textContent = quem ? c : '';
+    const under = document.createElement('div');
+    under.className = 'lunder';
+    slot.appendChild(ch);
+    slot.appendChild(under);
+    display.appendChild(slot);
+  });
+}
+
+function renderBoneco() {
+  PARTES_P1.forEach((id, i) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = i < erros_p1 ? 'block' : 'none';
+  });
+  PARTES_P2.forEach((id, i) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = i < erros_p2 ? 'block' : 'none';
+  });
+  document.getElementById('erros-p1').textContent = erros_p1 + ' erro' + (erros_p1 !== 1 ? 's' : '');
+  document.getElementById('erros-p2').textContent = erros_p2 + ' erro' + (erros_p2 !== 1 ? 's' : '');
+}
+
+function renderTeclado() {
+  LETRAS.split('').forEach(l => {
+    const btn = document.getElementById(`tecla-${l}`);
+    if (!btn) return;
+    btn.className = 'tecla';
+    const quem = letras_tentadas[l];
+    if (quem) {
+      btn.classList.add(PALAVRA.includes(l) ? quem : 'errada', 'usada');
+    }
+  });
+}
+
+function jogar(letra) {
+  if (letras_tentadas[letra]) return;
+  const jogador = vez;
+  letras_tentadas[letra] = jogador;
+
+  const btn = document.getElementById(`tecla-${letra}`);
+  if (PALAVRA.includes(letra)) {
+    btn.classList.add(jogador, 'usada');
+  } else {
+    btn.classList.add('errada', 'usada');
+    if (jogador === 'p1') erros_p1++;
+    else erros_p2++;
+    vez = vez === 'p1' ? 'p2' : 'p1';
+  }
+
+  renderPalavra();
+  renderBoneco();
+  verificarFim(jogador);
+}
+
+function verificarFim(ultimoJogador) {
+  const ganhou = PALAVRA.split('').every(c => letras_tentadas[c]);
+  const perderam = erros_p1 >= 6 && erros_p2 >= 6;
+  if (!ganhou && !perderam) return;
+
+  const titulo = document.getElementById('overlay-titulo');
+  const palavraVal = document.getElementById('overlay-palavra-val');
+  palavraVal.textContent = PALAVRA;
+
+  if (ganhou) {
+    titulo.textContent = '🎉 ' + (ultimoJogador === 'p1' ? 'Player 1' : 'Player 2') + ' venceu!';
+    titulo.className = ultimoJogador;
+  } else {
+    titulo.textContent = '💀 Os dois perderam!';
+    titulo.className = 'derrota';
+  }
+  document.getElementById('overlay').classList.add('visivel');
+}
+
+// ---- inicializar ----
+document.querySelectorAll('.parte-boneco').forEach(el => el.style.display = 'none');
+document.getElementById('categoria-valor').textContent = CATEGORIA;
+document.getElementById('status-bar').textContent = 'modo demo — sem conexão';
+renderPalavra();
+renderBoneco();
+</script>
+
+</body>
+</html>
