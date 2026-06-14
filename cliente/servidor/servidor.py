@@ -8,11 +8,13 @@ HOST = '0.0.0.0'
 PORT = 50000
 
 players = []
+ids_disponiveis = [1, 2]
 jogo_atual = Partida() 
 lock_jogo = threading.Lock() 
 
 erros_jogadores = {1: 0, 2: 0}
 letras_tentadas = []
+votos_pular = set()
 partida_encerrada = False  
 
 def BroadCast(pacote):
@@ -27,6 +29,7 @@ def resetar_partida_competitiva():
     jogo_atual = Partida()
     erros_jogadores = {1: 0, 2: 0}
     letras_tentadas = []
+    votos_pular.clear()
     partida_encerrada = False
     print("Nova partida competitiva iniciada com sucesso!")
     
@@ -44,24 +47,59 @@ def resetar_partida_competitiva():
     }
     BroadCast((json.dumps(msg_resposta) + "\n").encode('utf-8'))
 
+
 def handle_client(conn, addr, player_id):
     global jogo_atual, partida_encerrada
     print(f"Jogador {player_id} conectado pelo IP: {addr}")
     
+    # Envia o ID exclusivo para o cliente saber quem ele é
     msg_id = {"tipo": "ID_JOGADOR", "id": player_id}
     conn.sendall((json.dumps(msg_id) + "\n").encode('utf-8'))
     
     with lock_jogo:
-        msg_inicial = {
-            "tipo": "ESTADO",
-            "categoria": jogo_atual.categoria.upper(),
-            "estado": jogo_atual.estado,
-            "erros_p1": erros_jogadores[1],
-            "erros_p2": erros_jogadores[2],
-            "letras_usadas": letras_tentadas,
-            "ultima_acao": f"Jogador {player_id} entrou na arena."
-        }
-        conn.sendall((json.dumps(msg_inicial) + "\n").encode('utf-8'))
+        # CENÁRIO A: Você é o primeiro a entrar na sala
+        if player_id == 1:
+            msg_inicial = {
+                "tipo": "ESTADO",
+                "categoria": jogo_atual.categoria.upper(),
+                "estado": jogo_atual.estado,
+                "erros_p1": erros_jogadores[1],
+                "erros_p2": erros_jogadores[2],
+                "letras_usadas": letras_tentadas,
+                "ultima_acao": "Você entrou na arena. Aguardando o Jogador 2..."
+            }
+            conn.sendall((json.dumps(msg_inicial) + "\n").encode('utf-8'))
+            
+        # CENÁRIO B: Você é o segundo a entrar (o jogo vai começar de verdade)
+        elif player_id == 2:
+            # Mensagem enviada exclusivamente para o Jogador 2 que acabou de chegar
+            msg_p2 = {
+                "tipo": "ESTADO",
+                "categoria": jogo_atual.categoria.upper(),
+                "estado": jogo_atual.estado,
+                "erros_p1": erros_jogadores[1],
+                "erros_p2": erros_jogadores[2],
+                "letras_usadas": letras_tentadas,
+                "ultima_acao": "O Jogador 1 estava te esperando na arena! Partida iniciada."
+            }
+            conn.sendall((json.dumps(msg_p2) + "\n").encode('utf-8'))
+            
+            # Mensagem enviada para o Jogador 1 que já estava na sala mofando esperando
+            msg_p1 = {
+                "tipo": "ESTADO",
+                "categoria": jogo_atual.categoria.upper(),
+                "estado": jogo_atual.estado,
+                "erros_p1": erros_jogadores[1],
+                "erros_p2": erros_jogadores[2],
+                "letras_usadas": letras_tentadas,
+                "ultima_acao": "O Jogador 2 entrou na arena! A rodada começou."
+            }
+            # Envia diretamente para a conexão do Jogador 1 (primeiro elemento da lista)
+            if len(players) > 0:
+                try:
+                    players[0].sendall((json.dumps(msg_p1) + "\n").encode('utf-8'))
+                except Exception:
+                    pass
     
     while True:
         try:
@@ -132,6 +170,39 @@ def handle_client(conn, addr, player_id):
                         
                         # Executa o reset de forma síncrona e imediata no fluxo atual
                         resetar_partida_competitiva()
+
+            elif dicionario and dicionario.get("comando") == "PULAR":
+                with lock_jogo:
+                    if partida_encerrada:
+                        continue
+                        
+                    votos_pular.add(player_id)
+                    
+                    if len(votos_pular) == 2:
+                        # Os dois concordaram, avisa e reseta o jogo
+                        msg_atualizacao = {
+                            "tipo": "ESTADO",
+                            "categoria": jogo_atual.categoria.upper(),
+                            "estado": jogo_atual.estado,
+                            "erros_p1": erros_jogadores[1],
+                            "erros_p2": erros_jogadores[2],
+                            "letras_usadas": letras_tentadas,
+                            "ultima_acao": "Os dois concordaram! Sorteando nova palavra..."
+                        }
+                        BroadCast((json.dumps(msg_atualizacao) + "\n").encode('utf-8'))
+                        resetar_partida_competitiva()
+                    else:
+                        # Apenas um votou por enquanto
+                        msg_atualizacao = {
+                            "tipo": "ESTADO",
+                            "categoria": jogo_atual.categoria.upper(),
+                            "estado": jogo_atual.estado,
+                            "erros_p1": erros_jogadores[1],
+                            "erros_p2": erros_jogadores[2],
+                            "letras_usadas": letras_tentadas,
+                            "ultima_acao": f"Jogador {player_id} votou para trocar a palavra (1/2)."
+                        }
+                        BroadCast((json.dumps(msg_atualizacao) + "\n").encode('utf-8'))
                     
         except (ConnectionResetError, ConnectionAbortedError):
             break 
@@ -139,7 +210,23 @@ def handle_client(conn, addr, player_id):
     print(f"Jogador {player_id} ({addr}) desconectou.")
     if conn in players:
         players.remove(conn)
+        
+    if player_id not in ids_disponiveis:
+        ids_disponiveis.append(player_id)
+        ids_disponiveis.sort()
+        
     conn.close()
+
+    msg_desconexao = {
+        "tipo": "ESTADO",
+        "categoria": jogo_atual.categoria.upper(),
+        "estado": jogo_atual.estado,
+        "erros_p1": erros_jogadores[1],
+        "erros_p2": erros_jogadores[2],
+        "letras_usadas": letras_tentadas,
+        "ultima_acao": f"🚨 O Jogador {player_id} abandonou/saiu da arena!"
+    }
+    BroadCast((json.dumps(msg_desconexao) + "\n").encode('utf-8'))
 
 def start_server():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s_server:
@@ -148,18 +235,19 @@ def start_server():
         s_server.listen(2)
         print(f"Servidor Competitivo Corrigido na porta {PORT}...")
 
-        player_count = 1
         while True:
             try:
                 conn, addr = s_server.accept()
-                if len(players) >= 2:
+                
+                if len(players) >= 2 or len(ids_disponiveis) == 0:
                     conn.close()
                     continue
                     
+                player_id = ids_disponiveis.pop(0)
+                
                 players.append(conn)
-                thread = threading.Thread(target=handle_client, args=(conn, addr, player_count))
+                thread = threading.Thread(target=handle_client, args=(conn, addr, player_id))
                 thread.start()
-                player_count += 1
             except Exception:
                 pass
 

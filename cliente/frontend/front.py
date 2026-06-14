@@ -44,6 +44,18 @@ class EnforqICCliente:
         self.label_identificacao = tk.Label(self.frame_topo, text="Identificando jogador...", font=("Arial", 12, "bold"), fg="#94a3b8", bg="#1e293b")
         self.label_identificacao.pack()
 
+        self.label_identificacao = tk.Label(self.frame_topo, text="Identificando jogador...", font=("Arial", 12, "bold"), fg="#94a3b8", bg="#1e293b")
+        self.label_identificacao.pack()
+
+        self.frame_botoes = tk.Frame(self.frame_topo, bg="#1e293b")
+        self.frame_botoes.pack(pady=5)
+
+        self.btn_pular = tk.Button(self.frame_botoes, text="Votar para Pular", font=("Arial", 9, "bold"), bg="#f59e0b", fg="white", cursor="hand2", command=self.votar_pular)
+        self.btn_pular.pack(side="left", padx=10)
+
+        self.btn_sair = tk.Button(self.frame_botoes, text="Abandonar Partida", font=("Arial", 9, "bold"), bg="#b91c1c", fg="white", cursor="hand2", command=self.desistir_e_sair)
+        self.btn_sair.pack(side="left", padx=10)
+
         self.frame_cat = tk.Frame(self.root, bg="#fef08a", bd=1, relief="solid")
         self.frame_cat.pack(fill="x", padx=20, pady=10)
         self.label_categoria = tk.Label(self.frame_cat, text="AGUARDANDO CONEXÃO...", font=("Arial", 14, "bold"), bg="#fef08a", fg="#854d0e")
@@ -189,12 +201,33 @@ class EnforqICCliente:
             except Exception:
                 pass
 
+    def votar_pular(self):
+        if self.soc:
+            try:
+                self.soc.sendall((json.dumps({"comando": "PULAR"}) + "\n").encode('utf-8'))
+                # Desativa o botão para o jogador não apertar duas vezes
+                self.btn_pular.config(state="disabled")
+            except Exception:
+                pass
+
     def resetar_interface(self):
         for btn in self.botoes_teclado.values():
             btn.config(state="normal", bg="#e5e7eb")
+        self.btn_pular.config(state="normal")
         self.txt_log.config(state="normal")
         self.txt_log.delete("1.0", tk.END)
         self.txt_log.config(state="disabled")
+    
+    def desistir_e_sair(self):
+        confirmacao = messagebox.askyesno("Sair do Jogo", "Tem certeza que deseja abandonar a arena? O outro jogador continuará a partida sozinho.")
+        
+        if confirmacao:
+            if self.soc:
+                try:
+                    self.soc.close()
+                except Exception:
+                    pass
+            self.root.destroy()
 
 if __name__ == "__main__":
     root = tk.Tk()
