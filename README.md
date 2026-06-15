@@ -31,13 +31,11 @@ forca-multiplayer/
 │   │   ├── paises.txt
 │   │   └── profissao.txt
 │   │
-│   ├── frontend/
-│   │   └── front.py
-│   │
 │   └── servidor/
-│       ├── servidor.py
+│       ├── front.py
 │       ├── partida.py
-│       └── protocolo.py
+│       ├── protocolo.py
+|       └── servidor.py
 │
 ├── README.md
 └── venv/
@@ -76,7 +74,7 @@ Servidor Competitivo Corrigido na porta 50000...
 Abra um novo terminal e execute:
 
 ```bash
-python cliente/frontend/front.py
+python cliente/servidor/front.py
 ```
 
 Ao iniciar, a aplicação solicitará o IP do servidor.
@@ -102,13 +100,13 @@ python cliente/servidor/servidor.py
 ### Terminal 2 — Jogador 1
 
 ```bash
-python cliente/frontend/front.py
+python cliente/servidor/front.py
 ```
 
 ### Terminal 3 — Jogador 2
 
 ```bash
-python cliente/frontend/front.py
+python cliente/servidor/front.py
 ```
 
 Nos dois clientes, deixe o campo de IP vazio para utilizar:
